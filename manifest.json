@@ -110,7 +110,7 @@
   "tools": [
     {
       "name": "ic_list_districts",
-      "description": "List configured Infinite Campus districts (names and base URLs)"
+      "description": "List Infinite Campus districts: the configured (primary) one plus any CUPS-linked through it"
     },
     {
       "name": "ic_list_students",

@@ -6,20 +6,22 @@ import type { Account } from '../config.js';
 import type { MintHint } from '../mint.js';
 
 /**
- * Register `ic_healthcheck` — reports which auth path resolved and which
- * districts the account is actually LINKED to, then makes one authenticated
- * call.
+ * Register `ic_healthcheck` — reports which auth path resolved, the primary
+ * district and any districts linked through it, then makes one authenticated
+ * call against the primary.
  *
  * REGISTERED UNCONDITIONALLY. When `IC_BASE_URL`/`IC_DISTRICT` are missing,
  * `index.ts` registers zero tools and reports the reason on stderr only —
  * invisible to a hosted connector, so a misconfigured server looks like a
  * broken one.
  *
- * The district detail is the specific thing that cost real debugging time
- * here: a configured `IC_DISTRICT` the account is NOT linked to fails every
- * tool with an unrelated-looking error, while `ic_list_districts` quietly
- * shows `linked: false` next to a different district that works. Surfacing
- * "configured X, linked to Y" turns that into one glance.
+ * The PRIMARY is the district the credentials sign into (`IC_NAME ??
+ * IC_DISTRICT`); `linked` marks only districts reached through its session via
+ * CUPS, so the primary is never `linked`. #152 read that `linked: false` as
+ * "the account is not linked to its configured district" and both reported it
+ * as a fault (`configured_district_is_linked`) and probed a linked district
+ * instead. Neither held: a wrong IC_DISTRICT fails the sign-in itself, which a
+ * probe of the primary reports as exactly that.
  */
 export function registerHealthcheckTools(
   server: McpServer,
@@ -36,6 +38,9 @@ export function registerHealthcheckTools(
       const detail: Record<string, unknown> = {
         base_url: state.account.baseUrl,
         configured_district: state.account.district,
+        // The name every other tool takes as `district` for the primary — it
+        // differs from the appName above whenever IC_NAME is set.
+        primary_district: state.account.name,
         auth_source: state.source ?? 'unknown',
         // Read off the login page, so it needs no session and is reported
         // even when discovery cannot run. Diagnostic only (#253).
@@ -49,28 +54,21 @@ export function registerHealthcheckTools(
         const districts = state.client.listDistricts();
         detail.districts = await Promise.all(districts.map(async (d) => ({
           name: d.name,
+          primary: d.primary,
           linked: d.linked,
           campus_version: await state.client!.campusVersion(d.name),
         })));
         const linked = districts.filter((d) => d.linked).map((d) => d.name);
-        detail.configured_district_is_linked = districts.some(
-          (d) => d.name === state.account!.district && d.linked,
-        );
         if (linked.length > 0) detail.linked_districts = linked;
       } catch {
         detail.districts = 'unavailable (discovery needs a live session)';
       }
       return { source: state.source ?? 'env', detail };
     },
-    // Probe the district the account is actually LINKED to when that differs
-    // from the configured one — probing a district you are not enrolled in
-    // fails for a reason that has nothing to do with your credentials.
-    probeFn: () => {
-      const districts = state.client!.listDistricts();
-      const linked = districts.find((d) => d.linked);
-      const district = linked?.name ?? state.account!.district;
-      return state.client!.request(district, '/campus/api/portal/students');
-    },
+    // Probe the PRIMARY: it is what the credentials authenticate. A linked
+    // district adds a CUPS hop, so its failure need not be a credential one.
+    // Keyed by account NAME — ICClient knows no district by its appName.
+    probeFn: () => state.client!.request(state.account!.name, '/campus/api/portal/students'),
     hints: {
       credential_rejected:
         'Infinite Campus rejected the credentials. Check IC_USERNAME/IC_PASSWORD, or sign into your IC portal in the browser so the ContextMint Bridge extension fallback can lift a session.',

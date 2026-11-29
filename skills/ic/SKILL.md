@@ -104,7 +104,7 @@ e.g. `2635.16`) — quote it in any bug report about an endpoint that changed. M
 ### Districts & Students
 | Tool | Notes |
 |------|-------|
-| `ic_list_districts(view?)` | Lists configured districts (primary + any CUPS-linked). Call this first — other tools need the `district` name. |
+| `ic_list_districts(view?)` | Lists configured districts (primary + any CUPS-linked). Call this first — other tools need the `district` name. `primary: true` marks the account's own district, which always reads `linked: false`: that is expected, not a broken link. Neither flag reports session health. |
 | `ic_list_students(district, view?)` | Lists students (kids) attached to the portal account for a district. Use the `personID` for `studentId` on other tools. |
 
 ### Academics

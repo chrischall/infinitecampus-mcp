@@ -272,10 +272,17 @@ export class ICClient {
     await this.discoveryInFlight;
   }
 
-  listDistricts(): { name: string; baseUrl: string; linked: boolean }[] {
+  /**
+   * `primary` — the configured account's own district (IC_DISTRICT), the one
+   * the credentials sign into. `linked` — a district found by CUPS discovery
+   * THROUGH the primary's session. The two are mutually exclusive, so the
+   * primary always reads `linked: false`; neither flag reports session health.
+   */
+  listDistricts(): { name: string; baseUrl: string; primary: boolean; linked: boolean }[] {
     return [...this.accounts.values()].map((a) => ({
       name: a.name,
       baseUrl: a.baseUrl,
+      primary: a.name === this.primaryName,
       linked: this.linkedTo.has(a.name),
     }));
   }

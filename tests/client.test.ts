@@ -46,10 +46,10 @@ describe('AuthFailedError', () => {
 });
 
 describe('ICClient.listDistricts', () => {
-  it('returns name + baseUrl + linked for the configured account, no creds', () => {
+  it('returns name + baseUrl + primary + linked for the configured account, no creds', () => {
     const client = new ICClient(primaryAccount);
     expect(client.listDistricts()).toEqual([
-      { name: 'anoka', baseUrl: 'https://anoka.infinitecampus.org', linked: false },
+      { name: 'anoka', baseUrl: 'https://anoka.infinitecampus.org', primary: true, linked: false },
     ]);
   });
 });
@@ -1262,8 +1262,11 @@ describe('ICClient — CUPS linked district discovery', () => {
     // Linked district should appear in listDistricts
     const districts = client.listDistricts();
     expect(districts).toHaveLength(2);
-    expect(districts).toContainEqual({ name: 'anoka', baseUrl: 'https://anoka.infinitecampus.org', linked: false });
-    expect(districts).toContainEqual({ name: 'district2', baseUrl: 'https://d2.infinitecampus.org', linked: true });
+    // The primary is never `linked` (it is what the others are linked THROUGH),
+    // so `primary` is what says it is the account's own district — not a
+    // broken one.
+    expect(districts).toContainEqual({ name: 'anoka', baseUrl: 'https://anoka.infinitecampus.org', primary: true, linked: false });
+    expect(districts).toContainEqual({ name: 'district2', baseUrl: 'https://d2.infinitecampus.org', primary: false, linked: true });
 
     // Data request on linked district should work
     const linked = await client.request<{ data: string }>('district2', '/campus/api/test');
