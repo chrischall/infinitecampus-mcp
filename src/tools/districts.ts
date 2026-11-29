@@ -6,7 +6,12 @@ import type { MintHint } from '../mint.js';
 
 export function registerDistrictTools(server: McpServer, client: ICClient): void {
   server.registerTool('ic_list_districts', {
-    description: 'List Infinite Campus districts configured for this MCP server. Returns names + base URLs (no credentials).',
+    description:
+      'List the Infinite Campus districts this server can query: the configured district plus any discovered through it. ' +
+      'Each entry has name (pass it as `district` to other tools), baseUrl, primary and linked (no credentials). ' +
+      'primary: true is the district the configured account signs into. ' +
+      'linked: true is a district reached through the primary via CUPS single sign-on, so the primary always shows linked: false. ' +
+      'Neither flag says whether a session is healthy: every listed district can be queried.',
     inputSchema: z.object({
       view: viewArg(),
     }),

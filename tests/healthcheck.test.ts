@@ -33,16 +33,17 @@ describe('ic_healthcheck', () => {
     expect(result.error?.message).toMatch(/IC_BASE_URL/);
   });
 
-  // The failure that actually cost debugging time: a configured district the
-  // account is NOT linked to fails every tool for a reason that looks nothing
-  // like "wrong district".
-  it('flags a configured district the account is not linked to', async () => {
+  // #152 read `linked: false` on the primary as "the account is not linked to
+  // its configured district". The primary is the district the credentials sign
+  // INTO; `linked` only marks districts reached through it, so it is false on
+  // every healthy primary. The detail names the primary instead of flagging it.
+  it('names the primary district, and does not report it as unlinked', async () => {
     const client = {
       ensureDiscovery: vi.fn(async () => {}),
       campusVersion: vi.fn(async () => '2635.16'),
       listDistricts: () => [
-        { name: 'psu600cms', baseUrl: 'https://600.ncsis.gov', linked: false },
-        { name: 'Metrolina Regional Scholars Academy', baseUrl: 'https://60f.ncsis.gov', linked: true },
+        { name: 'psu600cms', baseUrl: 'https://600.ncsis.gov', primary: true, linked: false },
+        { name: 'Metrolina Regional Scholars Academy', baseUrl: 'https://60f.ncsis.gov', primary: false, linked: true },
       ],
       request: vi.fn(async () => [{ personID: 1 }]),
     } as unknown as ICClient;
@@ -51,25 +52,48 @@ describe('ic_healthcheck', () => {
     expect(result.ok).toBe(true);
     expect(result.credential.detail).toMatchObject({
       configured_district: 'psu600cms',
-      configured_district_is_linked: false,
+      primary_district: 'psu600cms',
       linked_districts: ['Metrolina Regional Scholars Academy'],
     });
+    expect(result.credential.detail).not.toHaveProperty('configured_district_is_linked');
   });
 
-  it('probes the LINKED district, not the misconfigured one', async () => {
+  // The credentials authenticate the primary; a linked district is reached only
+  // through the primary's session plus a CUPS hop. Probing a linked district
+  // tests CUPS as well as the credentials, so a CUPS hiccup would read as a
+  // credential failure. Probe the primary.
+  it('probes the PRIMARY district even when linked districts exist', async () => {
     const request = vi.fn(async () => [{ personID: 1 }]);
     const client = {
       ensureDiscovery: vi.fn(async () => {}),
       campusVersion: vi.fn(async () => '2635.16'),
       listDistricts: () => [
-        { name: 'psu600cms', baseUrl: 'https://600.ncsis.gov', linked: false },
-        { name: 'Metrolina Regional Scholars Academy', baseUrl: 'https://60f.ncsis.gov', linked: true },
+        { name: 'psu600cms', baseUrl: 'https://600.ncsis.gov', primary: true, linked: false },
+        { name: 'Metrolina Regional Scholars Academy', baseUrl: 'https://60f.ncsis.gov', primary: false, linked: true },
       ],
       request,
     } as unknown as ICClient;
 
     await call({ account: ACCOUNT as never, source: 'env', configError: null, client });
-    expect(request).toHaveBeenCalledWith('Metrolina Regional Scholars Academy', '/campus/api/portal/students');
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledWith('psu600cms', '/campus/api/portal/students');
+  });
+
+  // ICClient keys districts by account NAME (IC_NAME ?? IC_DISTRICT), not by
+  // the appName. With IC_NAME set, probing the appName threw UnknownDistrict —
+  // a healthcheck failure unrelated to the credentials.
+  it('probes by account name, not appName, when IC_NAME is set', async () => {
+    const request = vi.fn(async () => []);
+    const client = {
+      ensureDiscovery: vi.fn(async () => {}),
+      campusVersion: vi.fn(async () => '2635.16'),
+      listDistricts: () => [{ name: 'CMS', baseUrl: 'https://600.ncsis.gov', primary: true, linked: false }],
+      request,
+    } as unknown as ICClient;
+    const account = { ...ACCOUNT, name: 'CMS' };
+    const { result } = await call({ account: account as never, source: 'env', configError: null, client });
+    expect(request).toHaveBeenCalledWith('CMS', '/campus/api/portal/students');
+    expect(result.credential.detail).toMatchObject({ configured_district: 'psu600cms', primary_district: 'CMS' });
   });
 
   // The `??` fallbacks: index.ts always sets configError when config fails and
@@ -95,8 +119,8 @@ describe('ic_healthcheck', () => {
   });
 
   // No linked district at all: `linked_districts` must be omitted rather than
-  // reported as an empty list, and the probe falls back to the configured one.
-  it('omits linked_districts when nothing is linked, and probes the configured district', async () => {
+  // reported as an empty list.
+  it('omits linked_districts when nothing is linked, and probes the primary district', async () => {
     const request = vi.fn(async () => []);
     const client = {
       ensureDiscovery: vi.fn(async () => {}),
@@ -148,8 +172,8 @@ describe('ic_healthcheck', () => {
       ensureDiscovery: vi.fn(async () => {}),
       campusVersion: vi.fn(async (d: string) => versions[d]),
       listDistricts: () => [
-        { name: 'psu600cms', baseUrl: 'https://600.ncsis.gov', linked: false },
-        { name: 'Metrolina Regional Scholars Academy', baseUrl: 'https://60f.ncsis.gov', linked: true },
+        { name: 'psu600cms', baseUrl: 'https://600.ncsis.gov', primary: true, linked: false },
+        { name: 'Metrolina Regional Scholars Academy', baseUrl: 'https://60f.ncsis.gov', primary: false, linked: true },
       ],
       request: vi.fn(async () => []),
     } as unknown as ICClient;
@@ -157,8 +181,8 @@ describe('ic_healthcheck', () => {
     expect(result.credential.detail).toMatchObject({
       campus_version: '2635.16',
       districts: [
-        { name: 'psu600cms', linked: false, campus_version: '2635.16' },
-        { name: 'Metrolina Regional Scholars Academy', linked: true, campus_version: null },
+        { name: 'psu600cms', primary: true, linked: false, campus_version: '2635.16' },
+        { name: 'Metrolina Regional Scholars Academy', primary: false, linked: true, campus_version: null },
       ],
     });
   });
