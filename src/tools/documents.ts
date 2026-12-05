@@ -6,7 +6,7 @@ import { viewArg, viewResponse } from '../view.js';
 import { z } from 'zod';
 import type { ICClient } from '../client.js';
 import { is404, featureDisabled, toArray, findStudent, studentNotFound, checkFeatureDisabled } from './_shared.js';
-import type { MintHint } from '../mint.js';
+import { schoolMeta } from '../mint.js';
 
 interface RawDocument {
   name?: string;
@@ -52,7 +52,7 @@ export function registerDocumentTools(server: McpServer, client: ICClient): void
   server.registerTool('ic_list_documents', {
     description: "List a student's available documents (report cards, transcripts, schedules). Returns metadata only — use ic_download_document to fetch the file. Returns FeatureDisabled if the district has the module turned off.",
     annotations: { readOnlyHint: true, openWorldHint: true },
-    _meta: { mint: { domain: 'school', intent: 'lookup' } satisfies MintHint },
+    _meta: schoolMeta('lookup'),
     inputSchema: z.object({ ...listArgs.shape, view: viewArg() }),
   }, async (rawArgs) => {
     const args = listArgs.parse(rawArgs);
@@ -91,7 +91,7 @@ export function registerDocumentTools(server: McpServer, client: ICClient): void
       'On a local install it writes to destinationPath inside the download directory (IC_DOWNLOAD_DIR, default ~/Downloads) and will not overwrite an existing file unless overwrite is true. ' +
       'inline:true returns the file in the result instead (up to 10 MiB). Returns FeatureDisabled if the district has the module turned off.',
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
-    _meta: { mint: { domain: 'school', intent: 'other' } satisfies MintHint },
+    _meta: schoolMeta('other'),
     inputSchema: downloadArgs,
   }, async (rawArgs) => {
     const args = downloadArgs.parse(rawArgs);

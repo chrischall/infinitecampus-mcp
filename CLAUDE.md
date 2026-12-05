@@ -21,8 +21,8 @@ All tools are prefixed `ic_` (e.g. `ic_list_grades`, `ic_get_schedule`). Every p
 ## Response shape (`view`)
 
 `src/view.ts` holds this server's rung vocabulary (`compact` | `full`, defaulting
-to **compact**) over `viewParam`/`resolveView`/`stripMediaUrls`/`minifiedResult`
-from `@chrischall/mcp-utils`. **All 18 read tools** (`readOnlyHint: true`) take
+to **compact**) through `createViewKit` (compact strips media URLs, full is
+untouched) from `@chrischall/mcp-utils`. **All 18 read tools** (`readOnlyHint: true`) take
 `view` and answer through `viewResponse`; `ic_download_document` does not — it is
 a write (`destructiveHint`) whose response is a receipt with nothing to strip.
 It delivers by route: local + no `inline` → the confined disk write
@@ -31,23 +31,24 @@ It delivers by route: local + no `inline` → the confined disk write
 `deliverFile` from `@chrischall/mcp-utils/export` with NO disk route, so a
 hosted runner never writes a file nobody can open: a signed blob link
 (`documents/<uuid>/<name>`), else inline ≤ 10 MiB, else `too_large`.
-`ic_list_assignments` alone also honours `brief` (its own enum, not `IC_VIEWS`):
-one line per assignment, `<assignmentName> — due <dueDate> | no date —
-<missing|ok>`, built only from fields this repo already reads, cut to ≤ 120
-chars title-first (`briefLine` in `src/view.ts`). Names are teacher-written,
-so the lines ride in the untrusted-data envelope as `data: string[]`
-(`untrustedBriefResponse`). A line starting with `-- ` is a note, not an item:
-nothing matched is exactly `["-- none"]`, an unreadable payload is
-`-- error: …`, and a name that itself starts with `-- ` or `\` gets one
-leading `\`.
+`ic_list_assignments` alone also honours `brief` (its own `createViewKit` with
+`brief`, over `IC_VIEWS`): one line per assignment, `<assignmentName> —
+<due date | no date> — <missing|ok>`, built with mcp-utils' `briefLine` /
+`briefDate` (the due date is the calendar date in the user's zone,
+`MCP_USER_TZ` → host zone; IC stores a 11:59 pm local due time as the next UTC
+morning). Names are teacher-written, so the lines ride in the untrusted-data
+envelope as `data: string[]` (`briefResult`). A line starting with `-- ` is a
+note, not an item: nothing matched is exactly `["-- none"]`, an unreadable
+payload is `-- error: …`, and a name that itself starts with `-- ` or `\` gets
+one leading `\`.
 
 ## Context-group hints (`_meta.mint`)
 
-Every `registerTool` carries `_meta: { mint: {...} satisfies MintHint }`
-(`src/mint.ts`, the shared mcp-host contract); `tests/mint-hints.test.ts` holds
-it as a strict schema over the advertised list. `ic_healthcheck` gets its hint
-through `withMintHint` in `healthcheck.ts`, because the mcp-utils registrar
-takes no `_meta`. `ic_list_assignments`' `student` enum is built ONCE at start
+Every `registerTool` carries `_meta: schoolMeta(intent, extra?)` (`src/mint.ts`,
+`mintMeta('school')` from `@chrischall/mcp-utils/mint`, the shared mcp-host
+contract); `tests/mint-hints.test.ts` holds this server's intent table over the
+advertised list. `ic_healthcheck` takes its hint through the mcp-utils
+registrar's own `_meta` option. `ic_list_assignments`' `student` enum is built ONCE at start
 (`buildStudentLabels`, bounded, all-or-nothing: a partial enum would refuse the
 students it left out).
 
