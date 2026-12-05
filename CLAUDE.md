@@ -5,10 +5,11 @@ MCP server for Infinite Campus (Campus Parent portal). Single-account config; li
 ## Commands
 
 ```bash
-npm run build        # tsc → dist/ + esbuild bundle → dist/bundle.js
-npm run bundle       # esbuild only (skip tsc)
+npm run build        # tsc → dist/ + mcp-utils-bundle → dist/bundle.js
+npm run bundle       # mcp-utils-bundle only (skip tsc)
 npm run dev          # node --env-file=.env dist/index.js (requires built dist/)
-npm test             # tsc typecheck + vitest run (all tests)
+npm test             # tsc typecheck (src + tests, tsconfig.test.json) + vitest run
+npm run skills:check # generated SKILL.md sections match the built tool list
 npm run test:watch   # vitest in watch mode
 ```
 
@@ -151,7 +152,7 @@ CUPS linked-district token-minting still happens entirely in Node — it just ne
 
 Tests live under `tests/` mirroring `src/`. Run with `npm test`. No real API calls — `ICClient.request` (and `ICClient.download` for `documents`) are mocked via `vi.spyOn`.
 
-`vitest.config.ts` enforces **100% lines/functions/branches/statements** on `src/**` excluding `src/index.ts` (the stdio entry point). Adding a new tool or branch requires tests to keep CI green.
+`vitest.config.ts` (`defineFleetConfig`, `coverage100`) enforces **100% lines/functions/branches/statements** on `src/**` excluding `src/index.ts` (the stdio entry point) under `npm run test:coverage`. Adding a new tool or branch requires tests to keep CI green.
 
 Most tool tests mock `server.registerTool` and call the captured handler directly — fast, and fine for a handler's own logic. **`tests/view.test.ts` does not**: it drives real tools through `createTestHarness` (`@chrischall/mcp-utils/test`) and the client RPC path, because a handler test cannot see whether a tool was WIRED. That is not a hypothetical: eventbrite-mcp shipped `viewResponse` unit-tested and green while 14 of its 26 tools never called it. The audit block at the end of that file reads the advertised `tools/list` schema and asserts the tool count (19) and that every `readOnlyHint` tool declares `view` — so a tool added without it fails the suite rather than the next caller.
 
@@ -161,7 +162,7 @@ Most tool tests mock `server.registerTool` and call the captured handler directl
 .claude-plugin/plugin.json       # Claude Code plugin manifest (skill + .mcp.json ref)
 .claude-plugin/marketplace.json  # Marketplace catalog entry
 .mcp.json                        # Plugin-runtime MCP server config (npx -y the published package; a git-source install has no dist/)
-manifest.json                    # MCPB / DXT bundle manifest (user_config + tool catalog)
+manifest.json                    # MCPB bundle manifest (manifest_version 0.3; user_config + tool catalog)
 server.json                      # modelcontextprotocol/registry entry
 mint.yaml                        # mcp-host hosting manifest (env / egress / state for registration)
 skills/ic/SKILL.md               # Claude Code skill — when/how to use the tools (packaged .skill file, zipped in Release workflow)
@@ -181,36 +182,16 @@ write-verification, transport archetypes, testing traps) live in
 [`chrischall/workflows`](https://github.com/chrischall/workflows):
 `docs/fleet-conventions.md`, plus `README.md` for the CI pipeline contract.
 
-## Publishing constraints
+## Publishing and versioning
 
-The MCP Registry's [server.schema.json](https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json) caps `server.json`'s `description` at **100 characters**. Values over that fail `mcp-publisher publish` with HTTP 422 (`validation failed: expected length <= 100, location: body.description`). The other description fields (`manifest.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`) have no published length constraint and can stay longer.
-
-Sanity-check before committing a description change:
-
-```bash
-jq -r '.description | length' server.json
-```
-
-## Versioning
-
-The version string lives in several files, **all kept in sync by release-please** — don't edit them by hand:
-
-1. `package.json` → `"version"` + `package-lock.json` (the `node` release-type updates both)
-2. `src/index.ts` → `version: '…'` on the `COMMON` const, marked `// x-release-please-version` (extra-file)
-3. `manifest.json` → `"version"` (extra-file)
-4. `server.json` → top-level `"version"` and `packages[*].version` (extra-files)
-5. `.claude-plugin/plugin.json` → `"version"` (extra-file)
-6. `.claude-plugin/marketplace.json` → `metadata.version` and `plugins[*].version` (extra-files)
-
-(See `release-please-config.json` → `extra-files`.) `tests/version-sync.test.ts` enforces that every `x-release-please-version` annotation in `src/` matches `package.json` — add that marker to any new version-bearing constant.
+The server.json 100-char description limit, the version-carrying files and
+"never hand-bump a version": see `docs/fleet-conventions.md` in
+`chrischall/workflows`. Here, `tests/version-sync.test.ts` and
+`tests/packaging.test.ts` (`checkReleaseFiles`) enforce them.
 
 ### Release flow
 
 Commits land on `main` via PR. release-please (`.github/workflows/release-please.yml`) opens or updates a `chore(main): release X.Y.Z` PR whenever Conventional-Commit messages (`feat:`, `fix:`, etc.) accumulate. Merging the release PR creates the tag and a GitHub Release; the `publish` job then packs `.mcpb` + `.skill`, publishes to npm with provenance, and pushes to the MCP Registry.
-
-### Important
-
-Do NOT manually bump versions or create tags unless the user explicitly asks. release-please owns versioning.
 
 ## Gotchas
 
