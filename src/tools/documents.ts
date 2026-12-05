@@ -1,11 +1,11 @@
 import { McpServer } from '@modelcontextprotocol/server';
-import { minifiedResult, McpToolError } from '@chrischall/mcp-utils';
+import { minifiedResult, McpToolError, toArray } from '@chrischall/mcp-utils';
 import { blobStoreFromEnv, deliverFile, isHostedEnv, type DeliveredFile } from '@chrischall/mcp-utils/export';
 import { basename } from 'node:path';
 import { viewArg, viewResponse } from '../view.js';
 import { z } from 'zod';
 import type { ICClient } from '../client.js';
-import { is404, featureDisabled, toArray, findStudent, studentNotFound, checkFeatureDisabled } from './_shared.js';
+import { is404, featureDisabled, findStudent, studentNotFound, checkFeatureDisabled } from './_shared.js';
 import { schoolMeta } from '../mint.js';
 
 interface RawDocument {

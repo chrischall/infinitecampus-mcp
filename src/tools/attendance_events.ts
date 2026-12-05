@@ -1,9 +1,9 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { viewArg, viewResponse } from '../view.js';
 import { z } from 'zod';
-import { IsoDate } from '@chrischall/mcp-utils';
+import { IsoDate, toArray } from '@chrischall/mcp-utils';
 import type { ICClient } from '../client.js';
-import { is404, featureDisabled, findStudent, studentNotFound, toArray, checkFeatureDisabled } from './_shared.js';
+import { is404, featureDisabled, findStudent, studentNotFound, checkFeatureDisabled } from './_shared.js';
 import { schoolMeta } from '../mint.js';
 
 interface RawSectionPlacement {

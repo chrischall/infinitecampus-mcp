@@ -1,9 +1,9 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { viewArg, viewResponse } from '../view.js';
 import { z } from 'zod';
-import { IsoDate } from '@chrischall/mcp-utils';
+import { IsoDate, toArray } from '@chrischall/mcp-utils';
 import { PortalUnreachableError, type ICClient } from '../client.js';
-import { findStudent, is404, studentNotFound, toArray } from './_shared.js';
+import { findStudent, is404, studentNotFound } from './_shared.js';
 import { schoolMeta } from '../mint.js';
 
 interface RawTerm {

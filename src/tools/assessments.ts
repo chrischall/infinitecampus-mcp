@@ -1,8 +1,9 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { viewArg, viewResponse } from '../view.js';
 import { z } from 'zod';
+import { toArray } from '@chrischall/mcp-utils';
 import type { ICClient } from '../client.js';
-import { findStudent, studentNotFound, featureDisabled, is404, toArray, checkFeatureDisabled } from './_shared.js';
+import { findStudent, studentNotFound, featureDisabled, is404, checkFeatureDisabled } from './_shared.js';
 import { schoolMeta } from '../mint.js';
 
 // Test item shapes vary by district and test type — we pass them through unchanged.

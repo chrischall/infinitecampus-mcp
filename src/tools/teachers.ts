@@ -2,7 +2,8 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { viewArg, viewResponse } from '../view.js';
 import { z } from 'zod';
 import type { ICClient } from '../client.js';
-import { is404, toArray } from './_shared.js';
+import { toArray } from '@chrischall/mcp-utils';
+import { is404 } from './_shared.js';
 import { schoolMeta } from '../mint.js';
 
 const argsSchema = z.object({

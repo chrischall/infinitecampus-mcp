@@ -2,9 +2,8 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { viewArg, viewResponse } from '../view.js';
 import { z } from 'zod';
 import { extractPlainTextFromHtml } from '@chrischall/mcp-utils/html';
-import { untrustedEnvelope, UNTRUSTED_DESCRIPTION_SUFFIX } from '@chrischall/mcp-utils';
+import { toArray, untrustedEnvelope, UNTRUSTED_DESCRIPTION_SUFFIX, messageOf } from '@chrischall/mcp-utils';
 import type { ICClient } from '../client.js';
-import { toArray } from './_shared.js';
 import { schoolMeta } from '../mint.js';
 
 const listArgs = z.object({
@@ -142,7 +141,7 @@ export function registerMessageTools(server: McpServer, client: ICClient): void 
       const trimmed = items.map((n) => pick(n, NOTIFICATION_KEEP));
       return { count: trimmed.length, items: trimmed };
     }).catch((e) => {
-      return { count: 0, items: [], error: e instanceof Error ? e.message : String(e) };
+      return { count: 0, items: [], error: messageOf(e) };
     });
 
     const inboxPromise = client.request<InboxMessage | InboxMessage[] | null>(
@@ -152,7 +151,7 @@ export function registerMessageTools(server: McpServer, client: ICClient): void 
       const items = toArray(raw).map((m) => pick(m, INBOX_KEEP));
       return { count: items.length, items };
     }).catch((e) => {
-      return { count: 0, items: [], error: e instanceof Error ? e.message : String(e) };
+      return { count: 0, items: [], error: messageOf(e) };
     });
 
     const noticePromise = client.request<unknown | unknown[] | null>(
@@ -162,7 +161,7 @@ export function registerMessageTools(server: McpServer, client: ICClient): void 
       const items = toArray(raw);
       return { count: items.length, items };
     }).catch((e) => {
-      return { count: 0, items: [], error: e instanceof Error ? e.message : String(e) };
+      return { count: 0, items: [], error: messageOf(e) };
     });
 
     const [notifications, inbox, announcements] = await Promise.all([prismPromise, inboxPromise, noticePromise]);

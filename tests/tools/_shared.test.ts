@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { toArray } from '@chrischall/mcp-utils';
 import { textOf } from '@chrischall/mcp-utils/test';
 import { ICClient } from '../../src/client.js';
 import {
@@ -6,7 +7,6 @@ import {
   featureDisabled,
   findStudent,
   studentNotFound,
-  toArray,
   checkFeatureDisabled,
   type RawStudent,
 } from '../../src/tools/_shared.js';
@@ -174,7 +174,7 @@ describe('_shared.checkFeatureDisabled', () => {
   });
 });
 
-describe('_shared.toArray', () => {
+describe('toArray (mcp-utils), as IC\'s single-item XML→JSON collections need it', () => {
   it('returns empty array for undefined', () => {
     expect(toArray(undefined)).toEqual([]);
   });

@@ -1,4 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/server';
+import { messageOf } from '@chrischall/mcp-utils';
 import { viewArg, viewResponse } from '../view.js';
 import { z } from 'zod';
 import type { ICClient } from '../client.js';
@@ -43,7 +44,7 @@ export function registerFeaturesTools(server: McpServer, client: ICClient): void
         const features = await client.getFeatures(args.district, enr.structureID, args.studentId);
         result.push({ ...entry, features });
       } catch (e) {
-        result.push({ ...entry, error: e instanceof Error ? e.message : String(e) });
+        result.push({ ...entry, error: messageOf(e) });
       }
     }
     return viewResponse((rawArgs as { view?: string }).view, result);

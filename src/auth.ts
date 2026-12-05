@@ -49,7 +49,7 @@
 
 import { createSessionLifter, type SessionLifter } from '@fetchproxy/bootstrap';
 import { classifyBridgeError, FetchproxyBridgeDownError } from '@chrischall/mcp-utils/fetchproxy';
-import { parseBoolEnv } from '@chrischall/mcp-utils';
+import { parseBoolEnv, messageOf } from '@chrischall/mcp-utils';
 import { loadAccount, type Account } from './config.js';
 import pkg from '../package.json' with { type: 'json' };
 
@@ -231,7 +231,7 @@ async function liftBrowserSession(account: Account): Promise<ICBrowserSession> {
         `IC auth: ContextMint Bridge is down (extension service worker unreachable after retry). ${downErr.hint}`,
       );
     }
-    const msg = e instanceof Error ? e.message : String(e);
+    const msg = messageOf(e);
     throw new Error(
       'IC auth: no IC_USERNAME/IC_PASSWORD set, and fetchproxy lift failed: ' + msg,
     );

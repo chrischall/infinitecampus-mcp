@@ -1,4 +1,4 @@
-import { minifiedResult } from '@chrischall/mcp-utils';
+import { minifiedResult, messageOf } from '@chrischall/mcp-utils';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { ICClient } from '../client.js';
 
@@ -70,17 +70,7 @@ export async function checkFeatureDisabled(
     if (features[flag] === false) return featureDisabled(toolName, district, emptyData);
     return null;
   } catch (e) {
-    console.error(`[ic] displayOptions check failed for ${district}/${flag}: ${e instanceof Error ? e.message : e}`);
+    console.error(`[ic] displayOptions check failed for ${district}/${flag}: ${messageOf(e)}`);
     return null;
   }
-}
-
-/**
- * Coerce a value to an array. Defensive against IC's prism XML→JSON
- * serializer which returns a bare object (not a 1-element array) for
- * collections that contain exactly one item. Also handles null/undefined.
- */
-export function toArray<T>(value: T | T[] | null | undefined): T[] {
-  if (value === null || value === undefined) return [];
-  return Array.isArray(value) ? value : [value];
 }
