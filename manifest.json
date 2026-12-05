@@ -1,5 +1,6 @@
 {
-  "dxt_version": "0.1",
+  "$schema": "https://raw.githubusercontent.com/anthropics/dxt/main/dist/mcpb-manifest.schema.json",
+  "manifest_version": "0.3",
   "name": "infinitecampus-mcp",
   "version": "3.4.0",
   "description": "Infinite Campus (Campus Parent) MCP — single-account with CUPS auto-discovery. Two auth paths: IC_USERNAME/IC_PASSWORD, or sign in via the ContextMint Bridge browser extension.",
@@ -188,5 +189,10 @@
       "name": "ic_healthcheck",
       "description": "Verify Infinite Campus credentials, reachability, and DISTRICT LINKAGE. Registered even when unconfigured, and flags a configured district the account is not actually linked to."
     }
-  ]
+  ],
+  "compatibility": {
+    "runtimes": {
+      "node": ">=22.5.0"
+    }
+  }
 }
