@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
 import { mkdtemp, mkdir, readFile, rm, stat, symlink, writeFile as fsWriteFile } from 'fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -55,7 +55,7 @@ describe('ICClient.listDistricts', () => {
 });
 
 describe('ICClient.ensureDiscovery', () => {
-  let fetchSpy: ReturnType<typeof vi.spyOn>;
+  let fetchSpy: MockInstance<typeof fetch>;
   beforeEach(() => { fetchSpy = vi.spyOn(globalThis, 'fetch'); });
   afterEach(() => vi.restoreAllMocks());
 
@@ -94,7 +94,7 @@ describe('ICClient.ensureDiscovery', () => {
 });
 
 describe('ICClient.request — login + GET', () => {
-  let fetchSpy: ReturnType<typeof vi.spyOn>;
+  let fetchSpy: MockInstance<typeof fetch>;
 
   beforeEach(() => {
     fetchSpy = vi.spyOn(globalThis, 'fetch');
@@ -259,7 +259,7 @@ describe('ICClient.request — login + GET', () => {
 });
 
 describe('ICClient.request — retry + concurrency', () => {
-  let fetchSpy: ReturnType<typeof vi.spyOn>;
+  let fetchSpy: MockInstance<typeof fetch>;
   beforeEach(() => { fetchSpy = vi.spyOn(globalThis, 'fetch'); });
   afterEach(() => vi.restoreAllMocks());
 
@@ -363,7 +363,7 @@ describe('ICClient.request — retry + concurrency', () => {
 });
 
 describe('ICClient.request — error paths', () => {
-  let fetchSpy: ReturnType<typeof vi.spyOn>;
+  let fetchSpy: MockInstance<typeof fetch>;
   beforeEach(() => { fetchSpy = vi.spyOn(globalThis, 'fetch'); });
   afterEach(() => vi.restoreAllMocks());
 
@@ -412,7 +412,7 @@ describe('ICClient.request — error paths', () => {
       .mockResolvedValueOnce(new Response('', { status: 500 }))
       .mockResolvedValueOnce(new Response('<p>Version:Campus-2635.16</p>', { status: 200 }));
     const client = new ICClient(primaryAccount);
-    const err = await client.request('anoka', '/x').catch((e) => e);
+    const err = await client.request<never>('anoka', '/x').catch((e: unknown) => e as PortalUnreachableError);
     expect(err).toBeInstanceOf(PortalUnreachableError);
     expect(err.campusVersion).toBe('2635.16');
     expect(err.message).toContain('Campus 2635.16');
@@ -425,7 +425,7 @@ describe('ICClient.request — error paths', () => {
       .mockResolvedValueOnce(new Response('', { status: 500 }))
       .mockResolvedValueOnce(new Response('no footer here', { status: 200 }));
     const client = new ICClient(primaryAccount);
-    const err = await client.request('anoka', '/x').catch((e) => e);
+    const err = await client.request<never>('anoka', '/x').catch((e: unknown) => e as PortalUnreachableError);
     expect(err).toBeInstanceOf(PortalUnreachableError);
     expect(err.campusVersion).toBeUndefined();
     expect(err.message).toBe("Portal unreachable for district 'anoka' (status 500)");
@@ -687,7 +687,7 @@ describe('ICClient.request — error paths', () => {
 });
 
 describe('ICClient.getFeatures', () => {
-  let fetchSpy: ReturnType<typeof vi.spyOn>;
+  let fetchSpy: MockInstance<typeof fetch>;
   beforeEach(() => { fetchSpy = vi.spyOn(globalThis, 'fetch'); });
   afterEach(() => vi.restoreAllMocks());
 
@@ -934,7 +934,7 @@ describe('ICClient.download', () => {
   // confined to IC_DOWNLOAD_DIR and never follow a symlink, and every refusal
   // happens before any request (so nothing is fetched, let alone written).
   describe('destination confinement', () => {
-    let fetchSpy: ReturnType<typeof vi.spyOn>;
+    let fetchSpy: MockInstance<typeof fetch>;
     beforeEach(() => {
       process.env.IC_DOWNLOAD_DIR = dir;
       fetchSpy = vi.spyOn(globalThis, 'fetch');
@@ -1178,7 +1178,7 @@ describe('ICClient.download', () => {
 });
 
 describe('ICClient — CUPS linked district discovery', () => {
-  let fetchSpy: ReturnType<typeof vi.spyOn>;
+  let fetchSpy: MockInstance<typeof fetch>;
   beforeEach(() => { fetchSpy = vi.spyOn(globalThis, 'fetch'); });
   afterEach(() => vi.restoreAllMocks());
 
@@ -1942,7 +1942,7 @@ describe('ICClient — fetchproxy mode (preloaded session)', () => {
     cookieHeader: 'JSESSIONID=fp-sess; XSRF-TOKEN=fp-xsrf',
     xsrfToken: 'fp-xsrf',
   };
-  let fetchSpy: ReturnType<typeof vi.spyOn>;
+  let fetchSpy: MockInstance<typeof fetch>;
   beforeEach(() => { fetchSpy = vi.spyOn(globalThis, 'fetch'); });
   afterEach(() => vi.restoreAllMocks());
 
@@ -2122,7 +2122,7 @@ describe('ICClient — fetchproxy mode (preloaded session)', () => {
 // still had a live session the whole time; nothing ever re-read it.
 describe('ICClient — fetchproxy session renewal', () => {
   const fpAccount: Account = { ...primaryAccount, username: '', password: '' };
-  let fetchSpy: ReturnType<typeof vi.spyOn>;
+  let fetchSpy: MockInstance<typeof fetch>;
   beforeEach(() => { fetchSpy = vi.spyOn(globalThis, 'fetch'); });
   afterEach(() => vi.restoreAllMocks());
 
@@ -2282,7 +2282,7 @@ describe('ICClient — fetchproxy session renewal', () => {
 });
 
 describe('ICClient.ensureDiscovery with a restored session', () => {
-  let fetchSpy: ReturnType<typeof vi.spyOn>;
+  let fetchSpy: MockInstance<typeof fetch>;
   afterEach(() => {
     fetchSpy?.mockRestore();
     vi.unstubAllEnvs();
@@ -2369,7 +2369,7 @@ describe('ICClient.ensureDiscovery with a restored session', () => {
 });
 
 describe('ICClient discovery latch', () => {
-  let fetchSpy: ReturnType<typeof vi.spyOn>;
+  let fetchSpy: MockInstance<typeof fetch>;
   afterEach(() => {
     fetchSpy?.mockRestore();
     vi.unstubAllEnvs();
@@ -2462,7 +2462,7 @@ describe('ICClient discovery latch', () => {
 
 
 describe('ICClient wiring the cache (not just the module)', () => {
-  let fetchSpy: ReturnType<typeof vi.spyOn>;
+  let fetchSpy: MockInstance<typeof fetch>;
   afterEach(() => {
     fetchSpy?.mockRestore();
     vi.unstubAllEnvs();
@@ -2500,7 +2500,7 @@ describe('ICClient wiring the cache (not just the module)', () => {
 });
 
 describe('ICClient restored-session recovery, in one call', () => {
-  let fetchSpy: ReturnType<typeof vi.spyOn>;
+  let fetchSpy: MockInstance<typeof fetch>;
   afterEach(() => {
     fetchSpy?.mockRestore();
     vi.unstubAllEnvs();
@@ -2656,7 +2656,7 @@ describe('parseCampusVersion', () => {
 });
 
 describe('ICClient.campusVersion', () => {
-  let fetchSpy: ReturnType<typeof vi.spyOn>;
+  let fetchSpy: MockInstance<typeof fetch>;
   beforeEach(() => { fetchSpy = vi.spyOn(globalThis, 'fetch'); });
   afterEach(() => vi.restoreAllMocks());
 

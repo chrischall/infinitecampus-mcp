@@ -1,10 +1,12 @@
 import {
-  createFileStatePersistence,
+  createEnvSessionCache,
+  credentialBinding,
+  reportCacheWriteFailure as reportCacheWriteFailureFor,
   resolveStateFile,
   type PersistedCookieSession,
   type SyncStatePersistence,
 } from '@chrischall/mcp-utils/session';
-import { readEnvVar, parseBoolEnv } from '@chrischall/mcp-utils';
+import { readEnvVar } from '@chrischall/mcp-utils';
 
 /** The cookie session this server persists: the jar header plus its XSRF token. */
 export interface StoredICSession {
@@ -24,13 +26,15 @@ export function sessionCachePath(
   env: NodeJS.ProcessEnv = process.env,
   district?: string | null,
 ): string {
+  return resolveStateFile({ env, envVar: 'IC_SESSION_FILE', subdir: SUBDIR, fileName: cacheFileName(district) });
+}
+
+const SUBDIR = '.infinitecampus-mcp';
+
+/** `session-<district>.json`, the district folded to a safe file-name segment. */
+function cacheFileName(district: string | null | undefined): string {
   const seg = (district ?? '').trim().toLowerCase().replace(/[^a-z0-9._-]+/g, '_').slice(0, 64);
-  return resolveStateFile({
-    env,
-    envVar: 'IC_SESSION_FILE',
-    subdir: '.infinitecampus-mcp',
-    fileName: seg === '' ? 'session.json' : `session-${seg}.json`,
-  });
+  return seg === '' ? 'session.json' : `session-${seg}.json`;
 }
 
 /** Guard the stored envelope: a usable cookie header, and a login time. */
@@ -79,8 +83,6 @@ export function createSessionCache(
   opts: SessionCacheOptions,
 ): SyncStatePersistence<PersistedCookieSession<StoredICSession>> | null {
   const env = opts.env ?? process.env;
-  if (!parseBoolEnv('IC_SESSION_CACHE', { env, default: true })) return null;
-
   const username = opts.username ?? readEnvVar('IC_USERNAME', { env });
   const password = opts.password ?? readEnvVar('IC_PASSWORD', { env });
   // Fetchproxy mode does NOT cache, and the reasoning is worth keeping.
@@ -97,31 +99,24 @@ export function createSessionCache(
   // Making it safe needs an identity check on restore, which is a network call
   // the sync load() path cannot make — a separate change, not a tweak here.
   if (opts.browserBacked === true) return null;
-  const boundTo =
-    username && password
-      ? ['login', opts.baseUrl, username.trim().toLowerCase(), password].join('\u0000')
-      : null;
-  if (boundTo === null) return null;
-
-  return createFileStatePersistence<PersistedCookieSession<StoredICSession>>({
-    filePath: sessionCachePath(env, opts.district),
-    boundTo,
+  // The login (case-folded), the password and the instance: the same login at
+  // another IC instance is a different session. `null` (no cache) when either
+  // credential is missing. IC_SESSION_CACHE=false also answers `null`.
+  return createEnvSessionCache<PersistedCookieSession<StoredICSession>>({
+    env,
+    envPrefix: 'IC',
+    subdir: SUBDIR,
+    fileName: cacheFileName(opts.district),
+    boundTo: credentialBinding('login', username, password, opts.baseUrl),
     validate: (raw) => (isStored(raw) ? raw : null),
   });
 }
 
 /**
- * Report a cache write that failed. Not fatal in env mode: the session is
- * re-mintable from the credentials. In fetchproxy mode a lost write costs the
- * next start a trip through the browser, which is worse but still recoverable —
- * and failing the request would not make the browser any more available.
- *
- * stderr only; stdout is the JSON-RPC channel.
+ * Report a cache write that failed (the manager's `onPersistError`). Not fatal
+ * in env mode: the session is re-mintable from the credentials. stderr only,
+ * the cause redacted; stdout is the JSON-RPC channel.
  */
-export function reportCacheWriteFailure(err: unknown): void {
-  const detail = err instanceof Error ? err.message : String(err);
-  console.error(
-    `[infinitecampus-mcp] could not cache the session (${detail}); continuing without ` +
-      'the cache — every restart will authenticate again until this is fixed.',
-  );
-}
+export const reportCacheWriteFailure = reportCacheWriteFailureFor('infinitecampus-mcp', {
+  consequence: 'authenticate again',
+});

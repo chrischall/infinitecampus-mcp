@@ -76,7 +76,7 @@ describe('resolveAuth', () => {
         username: 'parent@example.com',
         password: 'secret',
       });
-      expect(result.preloaded).toBeUndefined();
+      expect(result).not.toHaveProperty('preloaded');
       expect(bootstrapMock).not.toHaveBeenCalled();
     });
 

@@ -37,17 +37,18 @@
   ],
   "scripts": {
     "build": "tsc && npm run bundle",
-    "bundle": "node scripts/bundle.mjs",
+    "bundle": "mcp-utils-bundle --ws-no-native",
     "dev": "node --env-file=.env dist/index.js",
     "test": "npm run typecheck && vitest run",
     "test:coverage": "npm run typecheck && vitest run --coverage",
     "test:watch": "vitest",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.test.json",
+    "skills:check": "mcp-utils-skill-sections --check"
   },
   "dependencies": {
-    "@chrischall/mcp-utils": "^3.7.2",
-    "@fetchproxy/bootstrap": "^3.6.0",
-    "@fetchproxy/server": "^3.6.0",
+    "@chrischall/mcp-utils": "^3.13.0",
+    "@fetchproxy/bootstrap": "^3.9.0",
+    "@fetchproxy/server": "^3.9.0",
     "@modelcontextprotocol/server": "^2.3.0",
     "dotenv": "^18.0.2",
     "node-html-parser": "^9.0.0",

@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { toArray } from '@chrischall/mcp-utils';
+import { textOf } from '@chrischall/mcp-utils/test';
 import { ICClient } from '../../src/client.js';
 import {
   is404,
   featureDisabled,
   findStudent,
   studentNotFound,
-  toArray,
   checkFeatureDisabled,
   type RawStudent,
 } from '../../src/tools/_shared.js';
@@ -45,7 +46,7 @@ describe('_shared.is404', () => {
 describe('_shared.featureDisabled', () => {
   it('uses default empty-array data when not provided', () => {
     const result = featureDisabled('behavior', 'anoka');
-    const parsed = JSON.parse(result.content[0].text);
+    const parsed = JSON.parse(textOf(result));
     expect(parsed).toEqual({
       warning: 'FeatureDisabled',
       feature: 'behavior',
@@ -56,7 +57,7 @@ describe('_shared.featureDisabled', () => {
 
   it('accepts an explicit data shape (e.g. object for food service)', () => {
     const result = featureDisabled('foodService', 'anoka', { balance: null, transactions: [] });
-    const parsed = JSON.parse(result.content[0].text);
+    const parsed = JSON.parse(textOf(result));
     expect(parsed.data).toEqual({ balance: null, transactions: [] });
     expect(parsed.feature).toBe('foodService');
     expect(parsed.district).toBe('anoka');
@@ -64,7 +65,7 @@ describe('_shared.featureDisabled', () => {
 
   it('accepts explicit data when it happens to equal the default', () => {
     const result = featureDisabled('documents', 'anoka', []);
-    const parsed = JSON.parse(result.content[0].text);
+    const parsed = JSON.parse(textOf(result));
     expect(parsed.data).toEqual([]);
   });
 });
@@ -100,7 +101,7 @@ describe('_shared.findStudent', () => {
 describe('_shared.studentNotFound', () => {
   it('returns a StudentNotFound error content block', () => {
     const result = studentNotFound('42');
-    const parsed = JSON.parse(result.content[0].text);
+    const parsed = JSON.parse(textOf(result));
     expect(parsed).toEqual({ error: 'StudentNotFound', studentId: '42' });
   });
 });
@@ -116,7 +117,7 @@ describe('_shared.checkFeatureDisabled', () => {
     vi.spyOn(client, 'getFeatures').mockResolvedValue({ behavior: false, attendance: true });
     const result = await checkFeatureDisabled(client, 'anoka', '1', student, 'behavior', 'behavior');
     expect(result).not.toBeNull();
-    const parsed = JSON.parse(result!.content[0].text);
+    const parsed = JSON.parse(textOf(result!));
     expect(parsed).toMatchObject({ warning: 'FeatureDisabled', feature: 'behavior', district: 'anoka', data: [] });
   });
 
@@ -168,12 +169,12 @@ describe('_shared.checkFeatureDisabled', () => {
     const result = await checkFeatureDisabled(
       client, 'anoka', '1', student, 'foodService', 'foodService', { balance: null, transactions: [] },
     );
-    const parsed = JSON.parse(result!.content[0].text);
+    const parsed = JSON.parse(textOf(result!));
     expect(parsed.data).toEqual({ balance: null, transactions: [] });
   });
 });
 
-describe('_shared.toArray', () => {
+describe('toArray (mcp-utils), as IC\'s single-item XML→JSON collections need it', () => {
   it('returns empty array for undefined', () => {
     expect(toArray(undefined)).toEqual([]);
   });

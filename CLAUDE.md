@@ -5,10 +5,11 @@ MCP server for Infinite Campus (Campus Parent portal). Single-account config; li
 ## Commands
 
 ```bash
-npm run build        # tsc → dist/ + esbuild bundle → dist/bundle.js
-npm run bundle       # esbuild only (skip tsc)
+npm run build        # tsc → dist/ + mcp-utils-bundle → dist/bundle.js
+npm run bundle       # mcp-utils-bundle only (skip tsc)
 npm run dev          # node --env-file=.env dist/index.js (requires built dist/)
-npm test             # tsc typecheck + vitest run (all tests)
+npm test             # tsc typecheck (src + tests, tsconfig.test.json) + vitest run
+npm run skills:check # generated SKILL.md sections match the built tool list
 npm run test:watch   # vitest in watch mode
 ```
 
@@ -21,8 +22,8 @@ All tools are prefixed `ic_` (e.g. `ic_list_grades`, `ic_get_schedule`). Every p
 ## Response shape (`view`)
 
 `src/view.ts` holds this server's rung vocabulary (`compact` | `full`, defaulting
-to **compact**) over `viewParam`/`resolveView`/`stripMediaUrls`/`minifiedResult`
-from `@chrischall/mcp-utils`. **All 18 read tools** (`readOnlyHint: true`) take
+to **compact**) through `createViewKit` (compact strips media URLs, full is
+untouched) from `@chrischall/mcp-utils`. **All 18 read tools** (`readOnlyHint: true`) take
 `view` and answer through `viewResponse`; `ic_download_document` does not — it is
 a write (`destructiveHint`) whose response is a receipt with nothing to strip.
 It delivers by route: local + no `inline` → the confined disk write
@@ -31,23 +32,24 @@ It delivers by route: local + no `inline` → the confined disk write
 `deliverFile` from `@chrischall/mcp-utils/export` with NO disk route, so a
 hosted runner never writes a file nobody can open: a signed blob link
 (`documents/<uuid>/<name>`), else inline ≤ 10 MiB, else `too_large`.
-`ic_list_assignments` alone also honours `brief` (its own enum, not `IC_VIEWS`):
-one line per assignment, `<assignmentName> — due <dueDate> | no date —
-<missing|ok>`, built only from fields this repo already reads, cut to ≤ 120
-chars title-first (`briefLine` in `src/view.ts`). Names are teacher-written,
-so the lines ride in the untrusted-data envelope as `data: string[]`
-(`untrustedBriefResponse`). A line starting with `-- ` is a note, not an item:
-nothing matched is exactly `["-- none"]`, an unreadable payload is
-`-- error: …`, and a name that itself starts with `-- ` or `\` gets one
-leading `\`.
+`ic_list_assignments` alone also honours `brief` (its own `createViewKit` with
+`brief`, over `IC_VIEWS`): one line per assignment, `<assignmentName> —
+<due date | no date> — <missing|ok>`, built with mcp-utils' `briefLine` /
+`briefDate` (the due date is the calendar date in the user's zone,
+`MCP_USER_TZ` → host zone; IC stores a 11:59 pm local due time as the next UTC
+morning). Names are teacher-written, so the lines ride in the untrusted-data
+envelope as `data: string[]` (`briefResult`). A line starting with `-- ` is a
+note, not an item: nothing matched is exactly `["-- none"]`, an unreadable
+payload is `-- error: …`, and a name that itself starts with `-- ` or `\` gets
+one leading `\`.
 
 ## Context-group hints (`_meta.mint`)
 
-Every `registerTool` carries `_meta: { mint: {...} satisfies MintHint }`
-(`src/mint.ts`, the shared mcp-host contract); `tests/mint-hints.test.ts` holds
-it as a strict schema over the advertised list. `ic_healthcheck` gets its hint
-through `withMintHint` in `healthcheck.ts`, because the mcp-utils registrar
-takes no `_meta`. `ic_list_assignments`' `student` enum is built ONCE at start
+Every `registerTool` carries `_meta: schoolMeta(intent, extra?)` (`src/mint.ts`,
+`mintMeta('school')` from `@chrischall/mcp-utils/mint`, the shared mcp-host
+contract); `tests/mint-hints.test.ts` holds this server's intent table over the
+advertised list. `ic_healthcheck` takes its hint through the mcp-utils
+registrar's own `_meta` option. `ic_list_assignments`' `student` enum is built ONCE at start
 (`buildStudentLabels`, bounded, all-or-nothing: a partial enum would refuse the
 students it left out).
 
@@ -150,7 +152,7 @@ CUPS linked-district token-minting still happens entirely in Node — it just ne
 
 Tests live under `tests/` mirroring `src/`. Run with `npm test`. No real API calls — `ICClient.request` (and `ICClient.download` for `documents`) are mocked via `vi.spyOn`.
 
-`vitest.config.ts` enforces **100% lines/functions/branches/statements** on `src/**` excluding `src/index.ts` (the stdio entry point). Adding a new tool or branch requires tests to keep CI green.
+`vitest.config.ts` (`defineFleetConfig`, `coverage100`) enforces **100% lines/functions/branches/statements** on `src/**` excluding `src/index.ts` (the stdio entry point) under `npm run test:coverage`. Adding a new tool or branch requires tests to keep CI green.
 
 Most tool tests mock `server.registerTool` and call the captured handler directly — fast, and fine for a handler's own logic. **`tests/view.test.ts` does not**: it drives real tools through `createTestHarness` (`@chrischall/mcp-utils/test`) and the client RPC path, because a handler test cannot see whether a tool was WIRED. That is not a hypothetical: eventbrite-mcp shipped `viewResponse` unit-tested and green while 14 of its 26 tools never called it. The audit block at the end of that file reads the advertised `tools/list` schema and asserts the tool count (19) and that every `readOnlyHint` tool declares `view` — so a tool added without it fails the suite rather than the next caller.
 
@@ -160,7 +162,7 @@ Most tool tests mock `server.registerTool` and call the captured handler directl
 .claude-plugin/plugin.json       # Claude Code plugin manifest (skill + .mcp.json ref)
 .claude-plugin/marketplace.json  # Marketplace catalog entry
 .mcp.json                        # Plugin-runtime MCP server config (npx -y the published package; a git-source install has no dist/)
-manifest.json                    # MCPB / DXT bundle manifest (user_config + tool catalog)
+manifest.json                    # MCPB bundle manifest (manifest_version 0.3; user_config + tool catalog)
 server.json                      # modelcontextprotocol/registry entry
 mint.yaml                        # mcp-host hosting manifest (env / egress / state for registration)
 skills/ic/SKILL.md               # Claude Code skill — when/how to use the tools (packaged .skill file, zipped in Release workflow)
@@ -180,36 +182,16 @@ write-verification, transport archetypes, testing traps) live in
 [`chrischall/workflows`](https://github.com/chrischall/workflows):
 `docs/fleet-conventions.md`, plus `README.md` for the CI pipeline contract.
 
-## Publishing constraints
+## Publishing and versioning
 
-The MCP Registry's [server.schema.json](https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json) caps `server.json`'s `description` at **100 characters**. Values over that fail `mcp-publisher publish` with HTTP 422 (`validation failed: expected length <= 100, location: body.description`). The other description fields (`manifest.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`) have no published length constraint and can stay longer.
-
-Sanity-check before committing a description change:
-
-```bash
-jq -r '.description | length' server.json
-```
-
-## Versioning
-
-The version string lives in several files, **all kept in sync by release-please** — don't edit them by hand:
-
-1. `package.json` → `"version"` + `package-lock.json` (the `node` release-type updates both)
-2. `src/index.ts` → `version: '…'` on the `COMMON` const, marked `// x-release-please-version` (extra-file)
-3. `manifest.json` → `"version"` (extra-file)
-4. `server.json` → top-level `"version"` and `packages[*].version` (extra-files)
-5. `.claude-plugin/plugin.json` → `"version"` (extra-file)
-6. `.claude-plugin/marketplace.json` → `metadata.version` and `plugins[*].version` (extra-files)
-
-(See `release-please-config.json` → `extra-files`.) `tests/version-sync.test.ts` enforces that every `x-release-please-version` annotation in `src/` matches `package.json` — add that marker to any new version-bearing constant.
+The server.json 100-char description limit, the version-carrying files and
+"never hand-bump a version": see `docs/fleet-conventions.md` in
+`chrischall/workflows`. Here, `tests/version-sync.test.ts` and
+`tests/packaging.test.ts` (`checkReleaseFiles`) enforce them.
 
 ### Release flow
 
 Commits land on `main` via PR. release-please (`.github/workflows/release-please.yml`) opens or updates a `chore(main): release X.Y.Z` PR whenever Conventional-Commit messages (`feat:`, `fix:`, etc.) accumulate. Merging the release PR creates the tag and a GitHub Release; the `publish` job then packs `.mcpb` + `.skill`, publishes to npm with provenance, and pushes to the MCP Registry.
-
-### Important
-
-Do NOT manually bump versions or create tags unless the user explicitly asks. release-please owns versioning.
 
 ## Gotchas
 

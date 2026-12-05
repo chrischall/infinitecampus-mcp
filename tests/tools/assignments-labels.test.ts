@@ -3,7 +3,7 @@
 // A label is "<student name> (<district>)", built once at start from every
 // district x every student. It lets a caller (a context-group intent tool, or
 // a voice ask) name a child without first resolving (district, studentId).
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { createTestHarness } from '@chrischall/mcp-utils/test';
 import { ICClient } from '../../src/client.js';
@@ -31,8 +31,8 @@ function mockClient(opts: { studentsFail?: string; discoveryFail?: boolean; hang
     if (opts.discoveryFail) throw new Error('CUPS down');
   });
   vi.spyOn(client, 'listDistricts').mockReturnValue([
-    { name: 'anoka', baseUrl: 'https://anoka.infinitecampus.org', linked: false },
-    { name: 'wayzata', baseUrl: 'https://wayzata.infinitecampus.org', linked: true },
+    { name: 'anoka', baseUrl: 'https://anoka.infinitecampus.org', primary: true, linked: false },
+    { name: 'wayzata', baseUrl: 'https://wayzata.infinitecampus.org', primary: false, linked: true },
   ]);
   vi.spyOn(client, 'request').mockImplementation(async (district: string, path: string) => {
     if (path === '/campus/api/portal/students') {
@@ -104,7 +104,7 @@ describe('buildStudentLabels', () => {
 
   it('disambiguates two students with the same name in one district by id', async () => {
     const client = mockClient();
-    vi.spyOn(client, 'listDistricts').mockReturnValue([{ name: 'anoka', baseUrl: 'x', linked: false }]);
+    vi.spyOn(client, 'listDistricts').mockReturnValue([{ name: 'anoka', baseUrl: 'x', primary: true, linked: false }]);
     vi.mocked(client.request).mockResolvedValue([
       { personID: 1, firstName: 'Alex', lastName: 'Doe' },
       { personID: 2, firstName: 'Alex', lastName: 'Doe' },
@@ -197,6 +197,16 @@ describe('ic_list_assignments student argument', () => {
 });
 
 describe('ic_list_assignments view: brief', () => {
+  // The date slot is the due date's CALENDAR DATE in the user's zone
+  // (mcp-utils briefDate): IC stores "due 11:59 pm local" as the next UTC
+  // morning, so 2026-01-15T04:59Z is due on the 14th in Chicago.
+  const prevTz = process.env.MCP_USER_TZ;
+  beforeEach(() => { process.env.MCP_USER_TZ = 'America/Chicago'; });
+  afterEach(() => {
+    if (prevTz === undefined) delete process.env.MCP_USER_TZ;
+    else process.env.MCP_USER_TZ = prevTz;
+  });
+
   /** The brief answer is the untrusted-data envelope, minified, marker first; its data are the lines. */
   function briefLines(text: string): string[] {
     expect(text.startsWith('{"untrusted_content":true,"note":')).toBe(true);
@@ -220,16 +230,16 @@ describe('ic_list_assignments view: brief', () => {
     const result = await handler({ district: 'anoka', studentId: '111', view: 'brief' });
     expect(briefLines(result.content[0].text)).toEqual([
       'Assignment — no date — ok',
-      'Assignment — due 2026-01-15T04:59:00.000Z — missing',
+      'Assignment — 2026-01-14 — missing',
     ]);
   });
 
-  it('answers one line per assignment, title — due date | no date — missing|ok, inside the envelope', async () => {
+  it('answers one line per assignment, title — due date (user zone) | no date — missing|ok, inside the envelope', async () => {
     const handler = capture(mockClient(), null);
     const result = await handler({ district: 'anoka', studentId: '111', view: 'brief' });
     expect(briefLines(result.content[0].text)).toEqual([
-      'HW1 — due 2026-01-15T04:59:00.000Z — ok',
-      'Lab — due 2026-03-20T04:59:00.000Z — missing',
+      'HW1 — 2026-01-14 — ok',
+      'Lab — 2026-03-19 — missing',
       'NoDate — no date — ok',
     ]);
   });
@@ -237,7 +247,7 @@ describe('ic_list_assignments view: brief', () => {
   it('applies the filters before rendering', async () => {
     const handler = capture(mockClient(), null);
     const result = await handler({ district: 'anoka', studentId: '111', view: 'brief', missingOnly: true });
-    expect(briefLines(result.content[0].text)).toEqual(['Lab — due 2026-03-20T04:59:00.000Z — missing']);
+    expect(briefLines(result.content[0].text)).toEqual(['Lab — 2026-03-19 — missing']);
   });
 
   it('an empty answer is exactly the note line -- none, never an item', async () => {
@@ -273,7 +283,7 @@ describe('ic_list_assignments view: brief', () => {
     const result = await handler({ district: 'anoka', studentId: '111', view: 'brief' });
     const [line] = briefLines(result.content[0].text);
     expect(line.length).toBeLessThanOrEqual(120);
-    expect(line).toMatch(/^x+… — due 2026-01-15T04:59:00\.000Z — missing$/);
+    expect(line).toMatch(/^x+… — 2026-01-14 — missing$/);
   });
 
   it('a payload that is not a list is an -- error note, not a crash or an item', async () => {

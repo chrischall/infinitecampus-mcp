@@ -30,7 +30,7 @@ describe('ic_get_features', () => {
   it('returns one entry per enrollment with the features map', async () => {
     const client = new ICClient(account);
     vi.spyOn(client, 'request').mockResolvedValue([STUDENT] as never);
-    const getFeatures = vi.spyOn(client, 'getFeatures').mockImplementation(async (_d, structureID) => {
+    const getFeatures = vi.spyOn(client, 'getFeatures').mockImplementation(async (_d, structureID): Promise<Record<string, boolean>> => {
       return structureID === 3917 ? { attendance: true, behavior: false } : { attendance: false };
     });
     setup(client);
@@ -46,7 +46,7 @@ describe('ic_get_features', () => {
   it('records a failing enrollment as { error } and keeps the others (fleet-audit#511)', async () => {
     const client = new ICClient(account);
     vi.spyOn(client, 'request').mockResolvedValue([STUDENT] as never);
-    vi.spyOn(client, 'getFeatures').mockImplementation(async (_d, structureID) => {
+    vi.spyOn(client, 'getFeatures').mockImplementation(async (_d, structureID): Promise<Record<string, boolean>> => {
       if (structureID === 3918) throw new Error('IC 404 Not Found for /displayOptions');
       return { attendance: true };
     });

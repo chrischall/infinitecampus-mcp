@@ -3,12 +3,13 @@ import { basename, dirname, join, resolve } from 'path';
 import {
   assertPathWithinRoots,
   detectEdgeBlock,
-  EdgeBlockedError,
+  assertNotEdgeBlocked,
   FileWriteRefusedError,
   parseCookieJar,
   truncateErrorMessage,
   withAmbientCancellation,
   writeFileSafe,
+  messageOf,
 } from '@chrischall/mcp-utils';
 import { createCookieSessionManager, type CookieSessionManager } from '@chrischall/mcp-utils/session';
 import { resolveDownloadDir, type Account } from './config.js';
@@ -39,13 +40,12 @@ const SESSION_TTL_MS = 5 * 60 * 60 * 1000; // 5h, slightly under IC's typical 6h
  * not be treated as an expiry. Reads a clone, leaving the caller's body intact.
  */
 async function isEdgeBlocked(res: Response): Promise<boolean> {
-  return (await edgeBlockVendor(res)) !== null;
+  return detectEdgeBlock({ body: await cloneText(res), headers: res.headers, status: res.status }) !== null;
 }
 
-/** The edge vendor whose refusal page `res` is, or null when it is not shown to be one. */
-async function edgeBlockVendor(res: Response): Promise<string | null> {
-  const body = await res.clone().text().catch(() => '');
-  return detectEdgeBlock({ body, headers: res.headers, status: res.status })?.vendor ?? null;
+/** A clone's body text ('' when unreadable), leaving the caller's body intact. */
+function cloneText(res: Response): Promise<string> {
+  return res.clone().text().catch(() => '');
 }
 
 export interface RequestOpts {
@@ -628,7 +628,7 @@ export class ICClient {
           });
           console.error(`[ic] Linked district discovered: ${linked.districtName} (${linked.appName})`);
         } catch (e) {
-          console.error(`[ic] CUPS flow failed for ${linked.districtName}: ${e instanceof Error ? e.message : e}`);
+          console.error(`[ic] CUPS flow failed for ${linked.districtName}: ${messageOf(e)}`);
         }
       }
       // Latched HERE, at the end of a run that got all the way through, rather
@@ -645,7 +645,7 @@ export class ICClient {
       // an exception here means discovery did not complete, so a later call
       // with a live session should try again. Reported as "answered" so the
       // caller does not re-mint: the session was fine, something else broke.
-      console.error(`[ic] Linked district discovery failed: ${e instanceof Error ? e.message : e}`);
+      console.error(`[ic] Linked district discovery failed: ${messageOf(e)}`);
       return true;
     }
   }
@@ -700,12 +700,10 @@ export class ICClient {
       // A CDN/WAF refusal page (chrischall/mcp-host#1015) never reached IC, so
       // nothing judged the session: withSession already returned it untouched
       // (no invalidate, no re-login), and it must not read as an expiry here.
-      const vendor = await edgeBlockVendor(res);
-      if (vendor) {
-        throw new EdgeBlockedError(res.status, vendor, {
-          service: 'Infinite Campus', method: 'GET', path: new URL(url).pathname,
-        });
-      }
+      assertNotEdgeBlocked(
+        { status: res.status, headers: res.headers, body: await cloneText(res) },
+        { service: 'Infinite Campus', method: 'GET', path: new URL(url).pathname },
+      );
     }
     if (res.status === 401) throw new SessionExpiredError(account.name);
     if (!res.ok) throw new Error(`IC download ${res.status} for ${path}`);
