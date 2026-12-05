@@ -121,7 +121,7 @@ describe('ic_healthcheck on a CDN/WAF block', () => {
       probe: () => new Response(CLOUDFRONT_BLOCK, { status: 401, headers: { 'content-type': 'text/html' } }),
     });
     const err = await new ICClient(ACCOUNT)
-      .request('anoka', '/campus/api/portal/students')
+      .request<never>('anoka', '/campus/api/portal/students')
       .catch((e: unknown) => e as Error & { bodyPreview?: string });
     expect(err.name).not.toBe('SessionExpiredError');
     expect(err.message).toMatch(/IC 401/);
@@ -137,7 +137,7 @@ describe('ic_healthcheck on a CDN/WAF block', () => {
     let logins = 0;
     route({ login: () => { logins++; return loggedIn(); }, probe: unreadable401 });
     const err = await new ICClient(ACCOUNT)
-      .request('anoka', '/campus/api/portal/students')
+      .request<never>('anoka', '/campus/api/portal/students')
       .catch((e: unknown) => e as Error);
     expect(err.name).toBe('SessionExpiredError');
     expect(logins).toBe(2);
@@ -153,7 +153,7 @@ describe('ic_healthcheck on a CDN/WAF block', () => {
   it('keeps a bounded excerpt of the body on the thrown error', async () => {
     route({ login: loggedIn, probe: () => new Response('x'.repeat(10_000), { status: 403 }) });
     const err = await new ICClient(ACCOUNT)
-      .request('anoka', '/campus/api/portal/students')
+      .request<never>('anoka', '/campus/api/portal/students')
       .catch((e: unknown) => e as { bodyPreview?: string });
     expect(typeof err.bodyPreview).toBe('string');
     expect(err.bodyPreview!.length).toBeLessThanOrEqual(600);
@@ -166,7 +166,7 @@ describe('ic_healthcheck on a CDN/WAF block', () => {
     vi.spyOn(unreadable, 'text').mockRejectedValue(new Error('stream reset'));
     route({ login: loggedIn, probe: () => unreadable });
     const err = await new ICClient(ACCOUNT)
-      .request('anoka', '/campus/api/portal/students')
+      .request<never>('anoka', '/campus/api/portal/students')
       .catch((e: unknown) => e as Error & { bodyPreview?: string });
     expect(err.message).toMatch(/IC 404 Not Found/);
     expect(err.bodyPreview).toBe('');
@@ -225,7 +225,7 @@ describe('ICClient.download on a CDN/WAF block (chrischall/mcp-host#1015)', () =
       () => new Response(CLOUDFRONT_BLOCK, { status: 401, headers: { 'content-type': 'text/html' } }),
     ]);
     const err = await new ICClient(ACCOUNT)
-      .download('anoka', '/campus/doc', join(dir, 'a.pdf'))
+      .download('anoka', '/campus/doc', join(dir, 'a.pdf')).then((): never => { throw new Error('expected a rejection'); })
       .catch((e: unknown) => e as Error);
     expect(err).toBeInstanceOf(EdgeBlockedError);
     expect(err.name).not.toBe('SessionExpiredError');
@@ -258,7 +258,7 @@ describe('ICClient.download on a CDN/WAF block (chrischall/mcp-host#1015)', () =
       }),
     ]);
     const err = await new ICClient(ACCOUNT)
-      .download('anoka', '/campus/doc', join(dir, 'a.pdf'))
+      .download('anoka', '/campus/doc', join(dir, 'a.pdf')).then((): never => { throw new Error('expected a rejection'); })
       .catch((e: unknown) => e as Error);
     expect(err).toBeInstanceOf(EdgeBlockedError);
     expect((err as EdgeBlockedError).vendor).toBe('Cloudflare');
@@ -270,7 +270,7 @@ describe('ICClient.download on a CDN/WAF block (chrischall/mcp-host#1015)', () =
       () => new Response('', { status: 401 }),
     ]);
     const err = await new ICClient(ACCOUNT)
-      .download('anoka', '/campus/doc', join(dir, 'a.pdf'))
+      .download('anoka', '/campus/doc', join(dir, 'a.pdf')).then((): never => { throw new Error('expected a rejection'); })
       .catch((e: unknown) => e as Error);
     expect(err.name).toBe('SessionExpiredError');
     expect(err).not.toBeInstanceOf(EdgeBlockedError);
@@ -280,7 +280,7 @@ describe('ICClient.download on a CDN/WAF block (chrischall/mcp-host#1015)', () =
   it('control: an ordinary non-block 403 keeps the plain download status error', async () => {
     routeDownload([() => json({ error: 'forbidden' }, 403)]);
     const err = await new ICClient(ACCOUNT)
-      .download('anoka', '/campus/doc', join(dir, 'a.pdf'))
+      .download('anoka', '/campus/doc', join(dir, 'a.pdf')).then((): never => { throw new Error('expected a rejection'); })
       .catch((e: unknown) => e as Error);
     expect(err).not.toBeInstanceOf(EdgeBlockedError);
     expect(err.message).toMatch(/IC download 403/);

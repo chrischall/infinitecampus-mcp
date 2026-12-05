@@ -37,12 +37,12 @@
   ],
   "scripts": {
     "build": "tsc && npm run bundle",
-    "bundle": "node scripts/bundle.mjs",
+    "bundle": "mcp-utils-bundle --ws-no-native",
     "dev": "node --env-file=.env dist/index.js",
     "test": "npm run typecheck && vitest run",
     "test:coverage": "npm run typecheck && vitest run --coverage",
     "test:watch": "vitest",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.test.json"
   },
   "dependencies": {
     "@chrischall/mcp-utils": "^3.13.0",

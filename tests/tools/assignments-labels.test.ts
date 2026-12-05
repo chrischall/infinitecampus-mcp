@@ -31,8 +31,8 @@ function mockClient(opts: { studentsFail?: string; discoveryFail?: boolean; hang
     if (opts.discoveryFail) throw new Error('CUPS down');
   });
   vi.spyOn(client, 'listDistricts').mockReturnValue([
-    { name: 'anoka', baseUrl: 'https://anoka.infinitecampus.org', linked: false },
-    { name: 'wayzata', baseUrl: 'https://wayzata.infinitecampus.org', linked: true },
+    { name: 'anoka', baseUrl: 'https://anoka.infinitecampus.org', primary: true, linked: false },
+    { name: 'wayzata', baseUrl: 'https://wayzata.infinitecampus.org', primary: false, linked: true },
   ]);
   vi.spyOn(client, 'request').mockImplementation(async (district: string, path: string) => {
     if (path === '/campus/api/portal/students') {
@@ -104,7 +104,7 @@ describe('buildStudentLabels', () => {
 
   it('disambiguates two students with the same name in one district by id', async () => {
     const client = mockClient();
-    vi.spyOn(client, 'listDistricts').mockReturnValue([{ name: 'anoka', baseUrl: 'x', linked: false }]);
+    vi.spyOn(client, 'listDistricts').mockReturnValue([{ name: 'anoka', baseUrl: 'x', primary: true, linked: false }]);
     vi.mocked(client.request).mockResolvedValue([
       { personID: 1, firstName: 'Alex', lastName: 'Doe' },
       { personID: 2, firstName: 'Alex', lastName: 'Doe' },
