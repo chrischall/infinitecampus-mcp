@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.4.1](https://github.com/chrischall/infinitecampus-mcp/compare/v3.4.0...v3.4.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* adopt mcp-utils 3.13 shared kit (brief view, mint hints, bridge port) ([#295](https://github.com/chrischall/infinitecampus-mcp/issues/295)) ([2b01b44](https://github.com/chrischall/infinitecampus-mcp/commit/2b01b44a8d9d01fbd22402dfb18e689186cef795))
+* **deps:** bump node-html-parser from 9.0.7 to 9.0.10 in the production-dependencies group ([#296](https://github.com/chrischall/infinitecampus-mcp/issues/296)) ([876f94c](https://github.com/chrischall/infinitecampus-mcp/commit/876f94cab3f373c124cf3137b93f9143e5b72fbb))
+* **deps:** bump the security group across 1 directory with 2 updates ([28be60a](https://github.com/chrischall/infinitecampus-mcp/commit/28be60a388a67da1043afd831337bc25828e81c0))
+
 ## [3.4.0](https://github.com/chrischall/infinitecampus-mcp/compare/v3.3.2...v3.4.0) (2026-11-29)
 
 
