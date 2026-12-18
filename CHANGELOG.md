@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.4.2](https://github.com/chrischall/infinitecampus-mcp/compare/v3.4.1...v3.4.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* **deps:** bump css-what from 6.2.2 to 8.1.0 in the security group across 1 directory ([#299](https://github.com/chrischall/infinitecampus-mcp/issues/299)) ([ecb96d6](https://github.com/chrischall/infinitecampus-mcp/commit/ecb96d6c59e5d96730a9378efff5ed986c3c1dfe))
+
 ## [3.4.1](https://github.com/chrischall/infinitecampus-mcp/compare/v3.4.0...v3.4.1) (2026-12-13)
 
 
