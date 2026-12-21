@@ -1,5 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/server';
-import { briefDate, briefLine, createViewKit } from '@chrischall/mcp-utils';
+import { briefDate, briefLine, createViewKit, singleFlight } from '@chrischall/mcp-utils';
 import { IC_VIEWS } from '../view.js';
 import { z } from 'zod';
 import { IsoDate, McpToolError } from '@chrischall/mcp-utils';
@@ -76,6 +76,24 @@ async function collectLabels(client: ICClient): Promise<StudentLabels | null> {
 }
 
 /**
+ * One shared in-flight roster load per client: concurrent callers (the start-
+ * time build and handlers resolving a label while it, or each other, are still
+ * loading) join it instead of each reading every district's roster again. It
+ * clears once it settles, so a later call reads fresh. Each caller still races
+ * the load against its own budget.
+ */
+const labelLoaders = new WeakMap<ICClient, () => Promise<StudentLabels | null>>();
+
+function labelLoader(client: ICClient): () => Promise<StudentLabels | null> {
+  let load = labelLoaders.get(client);
+  if (!load) {
+    load = singleFlight(async () => collectLabels(client));
+    labelLoaders.set(client, load);
+  }
+  return load;
+}
+
+/**
  * Build the `"<student name> (<district>)"` labels from every district x every
  * student. ANY failure — discovery, one district's roster, the budget, an
  * unconfigured client — answers null, never a partial map: the labels become a
@@ -91,7 +109,7 @@ export async function buildStudentLabels(
     timer.unref?.();
   });
   try {
-    const work = (async () => collectLabels(client))().catch(() => null);
+    const work = labelLoader(client)().catch(() => null);
     return await Promise.race([work, budget]);
   } finally {
     clearTimeout(timer);

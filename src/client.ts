@@ -2,7 +2,12 @@ import { lstat, realpath } from 'fs/promises';
 import { basename, dirname, join, resolve } from 'path';
 import {
   assertPathWithinRoots,
+  cancellableSleep,
+  createThrottle,
   detectEdgeBlock,
+  parseRetryAfterMs,
+  RateLimitedError,
+  type Throttle,
   assertNotEdgeBlocked,
   FileWriteRefusedError,
   parseCookieJar,
@@ -33,6 +38,19 @@ interface LinkedAccount {
 }
 
 const SESSION_TTL_MS = 5 * 60 * 60 * 1000; // 5h, slightly under IC's typical 6h
+
+/**
+ * Light pacing between API request starts, so a burst of reads (a roster per
+ * district, several tools at once) reaches the portal spaced rather than
+ * together.
+ */
+export const DEFAULT_MIN_INTERVAL_MS = 250;
+/** Retries after a 429. Bounded so a call still finishes promptly. */
+export const MAX_RATE_LIMIT_RETRIES = 2;
+/** Longest single wait before a retry, whatever `Retry-After` asks for. */
+export const MAX_RATE_LIMIT_WAIT_MS = 5_000;
+/** Wait before retry N (1-based) is N times this when no `Retry-After` is sent. */
+const RATE_LIMIT_BACKOFF_MS = 1_000;
 
 /**
  * Whether a failed response is a CDN/WAF refusal page rather than IC's own
@@ -125,10 +143,22 @@ export class ICClient {
    * value: JSESSIONID lapses on a short idle timer and the account has no
    * credentials to fall back on.
    */
+  /** Spaces every API request start (re-login replays and retries included). */
+  private throttle: Throttle;
+  private sleep: (ms: number) => Promise<void>;
+
   constructor(
     account: Account,
-    opts: { refreshSession?: () => Promise<ICSession> } = {},
+    opts: {
+      refreshSession?: () => Promise<ICSession>;
+      /** Minimum spacing between API request starts (default {@link DEFAULT_MIN_INTERVAL_MS}). */
+      minIntervalMs?: number;
+      /** Wait used between rate-limit retries — injectable for tests. */
+      sleep?: (ms: number) => Promise<void>;
+    } = {},
   ) {
+    this.throttle = createThrottle({ minIntervalMs: opts.minIntervalMs ?? DEFAULT_MIN_INTERVAL_MS });
+    this.sleep = (ms) => cancellableSleep(ms, opts.sleep);
     this.accounts.set(account.name, account);
     this.primaryName = account.name;
     // BEFORE makeManager: it reads `fetchproxyMode` to decide what a cached
@@ -724,18 +754,36 @@ export class ICClient {
     // primary + sibling sessions for a linked district), the manager
     // invalidates this district, re-logs-in single-flight, and replays the
     // request EXACTLY once.
-    const res = await mgr.withSession(async (session) =>
-      icFetch(`${account.baseUrl}${path}`, {
-        method: opts.method ?? 'GET',
-        headers: {
-          Cookie: session.cookieHeader,
-          Accept: accept,
-          ...(session.xsrfToken ? { 'X-XSRF-TOKEN': session.xsrfToken } : {}),
-          ...(opts.headers ?? {}),
-        },
-        body: opts.body,
-      }),
+    const send = () => mgr.withSession(async (session) =>
+      this.throttle(() =>
+        icFetch(`${account.baseUrl}${path}`, {
+          method: opts.method ?? 'GET',
+          headers: {
+            Cookie: session.cookieHeader,
+            Accept: accept,
+            ...(session.xsrfToken ? { 'X-XSRF-TOKEN': session.xsrfToken } : {}),
+            ...(opts.headers ?? {}),
+          },
+          body: opts.body,
+        }),
+      ),
     );
+    let res = await send();
+    // A 429 is the portal asking us to slow down: wait (Retry-After when sent,
+    // capped) and retry a bounded number of times, then report it as a rate
+    // limit. Nothing else is retried here.
+    for (let attempt = 1; res.status === 429; attempt++) {
+      if (attempt > MAX_RATE_LIMIT_RETRIES) {
+        const seconds = Number(res.headers.get('retry-after') ?? Number.NaN);
+        throw new RateLimitedError('Infinite Campus', Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : undefined);
+      }
+      await res.body?.cancel();
+      await this.sleep(parseRetryAfterMs(res.headers.get('retry-after'), {
+        defaultMs: RATE_LIMIT_BACKOFF_MS * attempt,
+        capMs: MAX_RATE_LIMIT_WAIT_MS,
+      }));
+      res = await send();
+    }
 
     // A 401 refusal page comes back untouched (no re-login): report it with
     // its body below, so it reads as a block rather than an expired session.
