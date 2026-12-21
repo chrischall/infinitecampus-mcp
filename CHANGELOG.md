@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.4.3](https://github.com/chrischall/infinitecampus-mcp/compare/v3.4.2...v3.4.3) (2026-12-21)
+
+
+### Bug Fixes
+
+* **client:** share the roster load and back off on rate limits ([#303](https://github.com/chrischall/infinitecampus-mcp/issues/303)) ([9db718f](https://github.com/chrischall/infinitecampus-mcp/commit/9db718f283bfc6ebde80ab67f9dcaebdfde20718))
+* **deps:** bump @chrischall/mcp-utils from 3.13.2 to 3.14.0 in the production-dependencies group ([#301](https://github.com/chrischall/infinitecampus-mcp/issues/301)) ([9632c15](https://github.com/chrischall/infinitecampus-mcp/commit/9632c15a9c7b86905af950c5d2c256e82c702578))
+
 ## [3.4.2](https://github.com/chrischall/infinitecampus-mcp/compare/v3.4.1...v3.4.2) (2026-12-18)
 
 
