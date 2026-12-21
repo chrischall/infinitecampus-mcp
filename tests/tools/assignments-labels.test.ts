@@ -102,6 +102,27 @@ describe('buildStudentLabels', () => {
     expect(await buildStudentLabels(client)).toBeNull();
   });
 
+  it('joins a load already in flight rather than starting another', async () => {
+    const client = mockClient();
+    const [a, b] = await Promise.all([buildStudentLabels(client), buildStudentLabels(client)]);
+    expect(a).toEqual(b);
+    const rosterCalls = vi.mocked(client.request).mock.calls.filter(([, path]) => path === '/campus/api/portal/students');
+    expect(rosterCalls).toHaveLength(2); // one per district, not one per caller
+  });
+
+  it('loads again once the previous load has settled', async () => {
+    const client = mockClient();
+    await buildStudentLabels(client);
+    await buildStudentLabels(client);
+    const rosterCalls = vi.mocked(client.request).mock.calls.filter(([, path]) => path === '/campus/api/portal/students');
+    expect(rosterCalls).toHaveLength(4);
+  });
+
+  it('a joined load still answers null to every waiter when it fails', async () => {
+    const client = mockClient({ studentsFail: 'wayzata' });
+    expect(await Promise.all([buildStudentLabels(client), buildStudentLabels(client)])).toEqual([null, null]);
+  });
+
   it('disambiguates two students with the same name in one district by id', async () => {
     const client = mockClient();
     vi.spyOn(client, 'listDistricts').mockReturnValue([{ name: 'anoka', baseUrl: 'x', primary: true, linked: false }]);
@@ -188,6 +209,18 @@ describe('ic_list_assignments student argument', () => {
     await expect(handler({ student: 'Alex Doe (anoka)' })).rejects.toThrow(
       'Unknown student "Alex Doe (anoka)": the student list could not be read.',
     );
+  });
+
+  it('concurrent calls resolving a label share one roster load', async () => {
+    const client = mockClient();
+    const handler = capture(client, null);
+    await Promise.all([
+      handler({ student: 'Sam Doe (anoka)' }),
+      handler({ student: 'Alex Doe (anoka)' }),
+      handler({ student: 'Riley Roe (wayzata)' }),
+    ]);
+    const rosterCalls = vi.mocked(client.request).mock.calls.filter(([, path]) => path === '/campus/api/portal/students');
+    expect(rosterCalls.map(([district]) => district)).toEqual(['anoka', 'wayzata']);
   });
 
   it('refuses an unknown label, naming the known ones', async () => {
