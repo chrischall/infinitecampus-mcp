@@ -57,7 +57,7 @@ Anywhere else, add it to `.mcp.json` in your project (or `~/.claude.json`):
 
 Infinite Campus is reached through your own signed-in browser tab, so it needs the **ContextMint Bridge** extension (the renamed fetchproxy extension, same maintainer):
 
-- **Install:** from the Chrome Web Store or, for Safari, the App Store (both list it as ContextMint Bridge); or load the Chrome zip from [nullnet-app/contextmint-bridge releases](https://github.com/nullnet-app/contextmint-bridge/releases) unpacked (`chrome://extensions` → Developer mode → Load unpacked), verifying it first with `shasum -a 256 -c contextmint-bridge-chrome-<version>.zip.sha256`.
+- **Install:** the Chrome Web Store and App Store listings (both as ContextMint Bridge) are not public yet. Until they are, install a build from [nullnet-app/contextmint-bridge releases](https://github.com/nullnet-app/contextmint-bridge/releases): for Chrome, verify the zip with `shasum -a 256 -c contextmint-bridge-chrome-<version>.zip.sha256` and load it unpacked (`chrome://extensions` → Developer mode → Load unpacked); for Safari, follow the bridge repo's README.
 - **Sign in** to Infinite Campus in that browser and leave a tab open.
 - **Pair once:** the first call prints an 8-digit pair code (`NNNN-NNNN`); check it matches the extension popup and approve. The approval persists.
 - **Two browsers with the extension?** The other one prints a fresh pair code on every call while the call still succeeds. Do not approve those codes.
@@ -203,7 +203,7 @@ Results that carry third-party text say so up front. Names, messages, titles, de
 Infinite Campus is a member of the **school** group (mcp-host context groups): 20 of 20 tools carry `_meta.mint`.
 
 - **Canonical read:** `ic_list_assignments` answers **what's due**.
-- Nothing here answers **what's new** or **what's on**.
+- No canonical read for **what's new** or **what's on**: the tools listed under it below answer it, but none is the group's default.
 - Every other hinted tool, by intent:
   - **lookup:** `ic_healthcheck`, `ic_list_districts`, `ic_list_students`, `ic_get_schedule`, `ic_list_grades`, `ic_list_behavior`, `ic_list_food_service`, `ic_get_message`, `ic_list_documents`, `ic_list_recent_grades`, `ic_list_teachers`, `ic_list_assessments`, `ic_list_fees`, `ic_get_features`
   - **what's on:** `ic_list_attendance`, `ic_list_school_days`, `ic_list_attendance_events`
