@@ -46,7 +46,7 @@
     "skills:check": "mcp-utils-skill-sections --check"
   },
   "dependencies": {
-    "@chrischall/mcp-utils": "^3.13.0",
+    "@chrischall/mcp-utils": "^3.17.1",
     "@fetchproxy/bootstrap": "^3.9.0",
     "@fetchproxy/server": "^3.9.0",
     "@modelcontextprotocol/server": "^2.3.0",
