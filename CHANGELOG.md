@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.4.4](https://github.com/chrischall/infinitecampus-mcp/compare/v3.4.3...v3.4.4) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils to 3.17.1 ([#308](https://github.com/chrischall/infinitecampus-mcp/issues/308)) ([c02852c](https://github.com/chrischall/infinitecampus-mcp/commit/c02852c86aa9281724df9f761718cda0895f2710))
+* **deps:** bump the MCP SDK to 2.6.0 ([#309](https://github.com/chrischall/infinitecampus-mcp/issues/309)) ([52abf7b](https://github.com/chrischall/infinitecampus-mcp/commit/52abf7b15ce225f4a00fb64119b3a03a8cc5e27d))
+
+
+### Documentation
+
+* **readme:** say the ContextMint Bridge store listings aren't public yet ([#307](https://github.com/chrischall/infinitecampus-mcp/issues/307)) ([86437a3](https://github.com/chrischall/infinitecampus-mcp/commit/86437a3a13a4967f314722a879de1c8f7913b97e))
+* **skills:** regenerate the context-groups and setup section(s) of SKILL.md ([#304](https://github.com/chrischall/infinitecampus-mcp/issues/304)) ([627f02c](https://github.com/chrischall/infinitecampus-mcp/commit/627f02cc0969f42ef9883dbebc56781c4bc79650))
+
 ## [3.4.3](https://github.com/chrischall/infinitecampus-mcp/compare/v3.4.2...v3.4.3) (2026-12-21)
 
 
