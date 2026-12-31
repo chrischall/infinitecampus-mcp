@@ -46,12 +46,12 @@
     "skills:check": "mcp-utils-skill-sections --check"
   },
   "dependencies": {
-    "@chrischall/mcp-utils": "^3.17.1",
-    "@fetchproxy/bootstrap": "^3.9.0",
-    "@fetchproxy/server": "^3.9.0",
+    "@chrischall/mcp-utils": "^3.17.2",
+    "@fetchproxy/bootstrap": "^3.10.1",
+    "@fetchproxy/server": "^3.10.1",
     "@modelcontextprotocol/server": "^2.6.0",
     "dotenv": "^18.0.2",
-    "node-html-parser": "^9.0.0",
+    "node-html-parser": "^9.1.0",
     "zod": "^4.6.5"
   },
   "devDependencies": {
