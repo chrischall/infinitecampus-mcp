@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.4.5](https://github.com/chrischall/infinitecampus-mcp/compare/v3.4.4...v3.4.5) (2026-12-31)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils to 3.17.2 and fetchproxy to 3.10.1 ([#328](https://github.com/chrischall/infinitecampus-mcp/issues/328)) ([3440854](https://github.com/chrischall/infinitecampus-mcp/commit/34408542ab71f083c34c4d00de760b5b0de41bd8))
+* **deps:** bump the production-dependencies group with 3 updates ([#311](https://github.com/chrischall/infinitecampus-mcp/issues/311)) ([071f963](https://github.com/chrischall/infinitecampus-mcp/commit/071f96304418085ea2ed3324a28f437e68715c05))
+
 ## [3.4.4](https://github.com/chrischall/infinitecampus-mcp/compare/v3.4.3...v3.4.4) (2026-12-23)
 
 
